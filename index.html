@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>RFID Pro Attendance</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect fill='%234f46e5' width='192' height='192' rx='30'/%3E%3Ctext x='96' y='120' font-size='100' text-anchor='middle' fill='white'%3E🔐%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #4338ca;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --dark: #1e293b;
+            --light: #f8fafc;
+            --card: #ffffff;
+            --text: #334155;
+            --text-light: #94a3b8;
+            --border: #e2e8f0;
+        }
+        .dark-mode {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --card: #1e293b;
+            --text: #f1f5f9;
+            --text-light: #94a3b8;
+            --border: #334155;
+            --light: #0f172a;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--light); color: var(--text); transition: all 0.3s; }
+
+        /* Login Screen */
+        .login-screen {
+            position: fixed; inset: 0; background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
+            display: flex; align-items: center; justify-content: center; z-index: 9999;
+            padding: 20px;
+        }
+        .login-box {
+            background: rgba(255,255,255,0.95); padding: 40px 30px; border-radius: 24px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.25); width: 100%; max-width: 400px;
+        }
+        .login-box h1 { text-align: center; margin-bottom: 8px; color: var(--dark); font-size: 26px; }
+        .login-box p { text-align: center; color: #64748b; margin-bottom: 30px; font-size: 14px; }
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; color: #475569; }
+        .input-group input {
+            width: 100%; padding: 14px 16px; border: 2px solid #e2e8f0; border-radius: 12px;
+            font-size: 16px; transition: all 0.3s; -webkit-appearance: none;
+        }
+        .input-group input:focus { outline: none; border-color: var(--primary); }
+        .btn {
+            width: 100%; padding: 16px; border: none; border-radius: 12px; font-size: 16px;
+            font-weight: 600; cursor: pointer; transition: all 0.3s; -webkit-appearance: none;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:active { background: var(--primary-dark); transform: scale(0.98); }
+        .error { color: var(--danger); text-align: center; margin-top: 15px; font-size: 14px; display: none; }
+
+        /* App Layout */
+        .app { display: none; min-height: 100vh; }
+        .app-header {
+            background: var(--card); padding: 15px 20px; border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 100;
+        }
+        .app-header h1 { font-size: 20px; display: flex; align-items: center; gap: 10px; }
+        .header-actions { display: flex; gap: 10px; align-items: center; }
+        .btn-icon {
+            width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border);
+            background: var(--card); color: var(--text); cursor: pointer; display: flex;
+            align-items: center; justify-content: center; font-size: 16px;
+        }
+        .btn-icon:active { transform: scale(0.95); }
+
+        /* Bottom Navigation */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; background: var(--card);
+            border-top: 1px solid var(--border); display: flex; justify-content: space-around;
+            padding: 8px 0; z-index: 100; padding-bottom: env(safe-area-inset-bottom, 8px);
+        }
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            padding: 6px 16px; border-radius: 12px; cursor: pointer; font-size: 12px;
+            color: var(--text-light); transition: all 0.3s;
+        }
+        .nav-item.active { color: var(--primary); }
+        .nav-item i { font-size: 20px; }
+
+        /* Content Area */
+        .content { padding: 20px; padding-bottom: 80px; }
+
+        /* Stats Cards */
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+        .stat-card {
+            background: var(--card); padding: 18px; border-radius: 16px; border: 1px solid var(--border);
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .stat-card .stat-icon { font-size: 24px; }
+        .stat-card h3 { font-size: 12px; color: var(--text-light); font-weight: 500; }
+        .stat-card .value { font-size: 28px; font-weight: 700; color: var(--text); }
+        .stat-card .value.green { color: var(--success); }
+        .stat-card .value.red { color: var(--danger); }
+
+        /* Section Card */
+        .section-card {
+            background: var(--card); border-radius: 16px; border: 1px solid var(--border); overflow: hidden;
+            margin-bottom: 16px;
+        }
+        .section-header {
+            padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex;
+            justify-content: space-between; align-items: center;
+        }
+        .section-header h3 { font-size: 16px; display: flex; align-items: center; gap: 8px; }
+        .btn-small {
+            padding: 8px 14px; border-radius: 8px; border: none; font-size: 13px;
+            font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;
+        }
+        .btn-success { background: var(--success); color: white; }
+        .btn-info { background: var(--secondary); color: white; }
+
+        /* Table */
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
+        th { background: var(--light); font-weight: 600; text-transform: uppercase; font-size: 11px; color: var(--text-light); }
+        .badge {
+            padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700;
+            display: inline-flex; align-items: center; gap: 4px;
+        }
+        .badge.in { background: #d1fae5; color: #065f46; }
+        .badge.out { background: #fee2e2; color: #991b1b; }
+        .badge.admin { background: #dbeafe; color: #1e40af; }
+        .badge.user { background: #f3f4f6; color: #374151; }
+
+        /* Refresh indicator */
+        .refresh-indicator {
+            text-align: center; padding: 10px; color: var(--text-light); font-size: 13px; display: none;
+        }
+        .refresh-indicator.active { display: block; }
+
+        /* Toast */
+        .toast-container { position: fixed; top: 20px; left: 20px; right: 20px; z-index: 3000; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        .toast {
+            background: var(--card); padding: 14px 18px; border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 12px;
+            animation: slideDown 0.3s ease; border-left: 4px solid var(--primary); pointer-events: auto;
+        }
+        .toast.success { border-left-color: var(--success); }
+        .toast.error { border-left-color: var(--danger); }
+        @keyframes slideDown { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* Install prompt */
+        .install-prompt {
+            position: fixed; bottom: 80px; left: 20px; right: 20px; background: var(--primary);
+            color: white; padding: 16px 20px; border-radius: 16px; display: none;
+            align-items: center; justify-content: space-between; z-index: 200; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .install-prompt.show { display: flex; }
+        .install-prompt button { background: white; color: var(--primary); border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+
+        .hidden { display: none !important; }
+        .page { display: none; }
+        .page.active { display: block; }
+    </style>
+</head>
+<body>
+
+<!-- ==================== LOGIN ==================== -->
+<div class="login-screen" id="loginScreen">
+    <div class="login-box">
+        <h1><i class="fas fa-fingerprint" style="color: var(--primary);"></i> RFID Pro</h1>
+        <p>Sistem Kehaduran Pintar</p>
+        <div class="input-group">
+            <label>Username</label>
+            <input type="text" id="loginUser" placeholder="admin" value="admin" autocomplete="username">
+        </div>
+        <div class="input-group">
+            <label>Password</label>
+            <input type="password" id="loginPass" placeholder="••••••" value="admin123" autocomplete="current-password">
+        </div>
+        <button class="btn btn-primary" onclick="doLogin()">
+            <i class="fas fa-sign-in-alt"></i> Log Masuk
+        </button>
+        <p class="error" id="loginError"><i class="fas fa-exclamation-circle"></i> Username atau password salah!</p>
+        <p style="text-align:center; margin-top:20px; font-size:13px; color:#94a3b8;">
+            Demo: admin/admin123 atau user/user123
+        </p>
+    </div>
+</div>
+
+<!-- ==================== APP ==================== -->
+<div class="app" id="app">
+    <div class="app-header">
+        <h1><i class="fas fa-fingerprint" style="color: var(--primary);"></i> RFID Pro</h1>
+        <div class="header-actions">
+            <button class="btn-icon" onclick="toggleDarkMode()" title="Tukar Mod"><i class="fas fa-moon"></i></button>
+            <button class="btn-icon" onclick="refreshData()" title="Refresh"><i class="fas fa-sync-alt"></i></button>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="content">
+        <div class="refresh-indicator" id="refreshIndicator">
+            <i class="fas fa-spinner fa-spin"></i> Sedang refresh...
+        </div>
+
+        <!-- Dashboard Page -->
+        <div class="page active" id="page-dashboard">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-sign-in-alt" style="color: var(--primary);"></i></div>
+                    <h3>Check-In Hari Ini</h3>
+                    <div class="value green" id="statIn">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-sign-out-alt" style="color: var(--danger);"></i></div>
+                    <h3>Check-Out Hari Ini</h3>
+                    <div class="value red" id="statOut">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-users" style="color: var(--success);"></i></div>
+                    <h3>Jumlah Pengguna</h3>
+                    <div class="value" id="statUsers">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-wifi" style="color: var(--warning);"></i></div>
+                    <h3>Status</h3>
+                    <div class="value" style="font-size: 18px; margin-top: 4px;">🟢 Online</div>
+                </div>
+            </div>
+
+            <div class="section-card">
+                <div class="section-header">
+                    <h3><i class="fas fa-clock" style="color: var(--primary);"></i> Aktiviti Terkini</h3>
+                    <button class="btn-small btn-info" onclick="showPage('records')">
+                        <i class="fas fa-list"></i> Semua
+                    </button>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>UID</th><th>Nama</th><th>Status</th><th>Masa</th></tr>
+                        </thead>
+                        <tbody id="recentTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Records Page -->
+        <div class="page" id="page-records">
+            <div class="section-card">
+                <div class="section-header">
+                    <h3><i class="fas fa-database" style="color: var(--primary);"></i> Semua Rekod</h3>
+                    <button class="btn-small btn-success" onclick="exportExcel()">
+                        <i class="fas fa-file-excel"></i> Export
+                    </button>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>ID</th><th>UID</th><th>Nama</th><th>Status</th><th>Tarikh</th><th>Masa</th></tr>
+                        </thead>
+                        <tbody id="recordsTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Users Page -->
+        <div class="page" id="page-users">
+            <div class="section-card">
+                <div class="section-header">
+                    <h3><i class="fas fa-users" style="color: var(--primary);"></i> Pengguna</h3>
+                </div>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>Nama</th><th>UID</th><th>Peranan</th></tr>
+                        </thead>
+                        <tbody id="usersTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Page -->
+        <div class="page" id="page-settings">
+            <div class="section-card">
+                <div class="section-header"><h3><i class="fas fa-cog" style="color: var(--primary);"></i> Tetapan</h3></div>
+                <div style="padding: 20px;">
+                    <div class="input-group">
+                        <label>URL Backend API</label>
+                        <input type="text" id="apiUrl" value="https://yourname.000webhostapp.com/api.php" style="width:100%; padding:12px; border:1px solid var(--border); border-radius:10px; background:var(--light);">
+                    </div>
+                    <button class="btn btn-primary" style="margin-top:10px;" onclick="saveSettings()">
+                        <i class="fas fa-save"></i> Simpan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="showPage('dashboard', this)">
+            <i class="fas fa-th-large"></i>
+            <span>Dashboard</span>
+        </div>
+        <div class="nav-item" onclick="showPage('records', this)">
+            <i class="fas fa-clipboard-list"></i>
+            <span>Rekod</span>
+        </div>
+        <div class="nav-item" onclick="showPage('users', this)">
+            <i class="fas fa-users"></i>
+            <span>Pengguna</span>
+        </div>
+        <div class="nav-item" onclick="showPage('settings', this)">
+            <i class="fas fa-cog"></i>
+            <span>Tetapan</span>
+        </div>
+    </div>
+
+    <!-- Install Prompt -->
+    <div class="install-prompt" id="installPrompt">
+        <span><i class="fas fa-download"></i> Install RFID Pro di telefon?</span>
+        <button onclick="installPWA()">Install</button>
+    </div>
+</div>
+
+<script>
+// ===== CONFIG =====
+const API_URL = localStorage.getItem('apiUrl') || 'https://yourname.000webhostapp.com/api.php';
+
+// ===== DEMO DATA =====
+const DEMO_USERS = [
+    { id: 1, full_name: "Ahmad bin Ali", username: "admin", role: "admin", card_uid: "A1B2C3D4" },
+    { id: 2, full_name: "Siti binti Ahmad", username: "user", role: "user", card_uid: "E5F6G7H8" },
+    { id: 3, full_name: "Muhammad Ismail", username: "muhammad", role: "user", card_uid: "I9J0K1L2" },
+    { id: 4, full_name: "Nurul Ain", username: "nurul", role: "user", card_uid: "M3N4O5P6" }
+];
+
+let DEMO_RECORDS = [];
+let currentUser = null;
+let deferredPrompt = null;
+
+// Generate demo data
+function generateDemoData() {
+    const names = ["Ahmad bin Ali", "Siti binti Ahmad", "Muhammad Ismail", "Nurul Ain"];
+    const uids = ["A1B2C3D4", "E5F6G7H8", "I9J0K1L2", "M3N4O5P6"];
+    for (let i = 0; i < 50; i++) {
+        const day = Math.floor(Math.random() * 7);
+        const date = new Date(); date.setDate(date.getDate() - day);
+        const hour = 7 + Math.floor(Math.random() * 12);
+        date.setHours(hour, Math.floor(Math.random() * 60), 0);
+        DEMO_RECORDS.push({
+            id: i + 1,
+            card_uid: uids[Math.floor(Math.random() * uids.length)],
+            user_name: names[Math.floor(Math.random() * names.length)],
+            status: Math.random() > 0.4 ? "IN" : "OUT",
+            timestamp: date.toISOString(),
+            device_id: "GSM01",
+            location: "Pintu Utama"
+        });
+    }
+    DEMO_RECORDS.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+}
+generateDemoData();
+
+// ===== AUTH =====
+function doLogin() {
+    const u = document.getElementById('loginUser').value;
+    const p = document.getElementById('loginPass').value;
+    const user = DEMO_USERS.find(x => x.username === u && x.password === p);
+    if (user) {
+        currentUser = user;
+        localStorage.setItem('rfid_user', JSON.stringify(user));
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        initDashboard();
+        showToast('Selamat datang, ' + user.full_name + '!', 'success');
+    } else {
+        document.getElementById('loginError').style.display = 'block';
+    }
+}
+
+// Check saved session
+const saved = localStorage.getItem('rfid_user');
+if (saved) {
+    currentUser = JSON.parse(saved);
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    setTimeout(initDashboard, 100);
+}
+
+// ===== NAVIGATION =====
+function showPage(page, navItem) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + page).classList.add('active');
+    if (navItem) navItem.classList.add('active');
+
+    if (page === 'records') renderRecords(DEMO_RECORDS);
+    if (page === 'users') renderUsers();
+}
+
+// ===== DASHBOARD =====
+function initDashboard() {
+    updateStats();
+    renderRecent();
+}
+
+function updateStats() {
+    const today = new Date().toDateString();
+    const todayRecords = DEMO_RECORDS.filter(r => new Date(r.timestamp).toDateString() === today);
+    document.getElementById('statIn').textContent = todayRecords.filter(r => r.status === 'IN').length;
+    document.getElementById('statOut').textContent = todayRecords.filter(r => r.status === 'OUT').length;
+    document.getElementById('statUsers').textContent = DEMO_USERS.length;
+}
+
+function renderRecent() {
+    const tbody = document.getElementById('recentTable');
+    tbody.innerHTML = DEMO_RECORDS.slice(0, 5).map(r => `
+        <tr>
+            <td><code>${r.card_uid}</code></td>
+            <td>${r.user_name}</td>
+            <td><span class="badge ${r.status.toLowerCase()}">${r.status === 'IN' ? 'IN' : 'OUT'}</span></td>
+            <td>${new Date(r.timestamp).toLocaleTimeString('ms-MY', {hour:'2-digit', minute:'2-digit'})}</td>
+        </tr>
+    `).join('');
+}
+
+// ===== RECORDS =====
+function renderRecords(data) {
+    const tbody = document.getElementById('recordsTable');
+    tbody.innerHTML = data.map(r => `
+        <tr>
+            <td>#${r.id}</td>
+            <td><code>${r.card_uid}</code></td>
+            <td>${r.user_name}</td>
+            <td><span class="badge ${r.status.toLowerCase()}">${r.status === 'IN' ? 'Check-In' : 'Check-Out'}</span></td>
+            <td>${new Date(r.timestamp).toLocaleDateString('ms-MY')}</td>
+            <td>${new Date(r.timestamp).toLocaleTimeString('ms-MY')}</td>
+        </tr>
+    `).join('');
+}
+
+function exportExcel() {
+    const data = DEMO_RECORDS.map(r => ({
+        ID: r.id, 'UID Kad': r.card_uid, Nama: r.user_name, Status: r.status,
+        Tarikh: new Date(r.timestamp).toLocaleDateString('ms-MY'),
+        Masa: new Date(r.timestamp).toLocaleTimeString('ms-MY')
+    }));
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Kehadiran');
+    XLSX.writeFile(wb, 'Rekod_Kehadiran_' + new Date().toISOString().slice(0,10) + '.xlsx');
+    showToast('Fail Excel dijana!', 'success');
+}
+
+// ===== USERS =====
+function renderUsers() {
+    const tbody = document.getElementById('usersTable');
+    tbody.innerHTML = DEMO_USERS.map(u => `
+        <tr>
+            <td>${u.full_name}</td>
+            <td><code>${u.card_uid}</code></td>
+            <td><span class="badge ${u.role}">${u.role.toUpperCase()}</span></td>
+        </tr>
+    `).join('');
+}
+
+// ===== REFRESH =====
+function refreshData() {
+    document.getElementById('refreshIndicator').classList.add('active');
+    setTimeout(() => {
+        document.getElementById('refreshIndicator').classList.remove('active');
+        updateStats();
+        renderRecent();
+        showToast('Data diperbaharui!', 'success');
+    }, 1000);
+}
+
+// ===== SETTINGS =====
+function saveSettings() {
+    const url = document.getElementById('apiUrl').value;
+    localStorage.setItem('apiUrl', url);
+    showToast('Tetapan disimpan!', 'success');
+}
+
+// ===== UTILITIES =====
+function toggleDarkMode() {
+    document.body.classList.toggle('dark-mode');
+    const icon = document.querySelector('.btn-icon i.fa-moon') || document.querySelector('.btn-icon i.fa-sun');
+    if (icon) icon.className = document.body.classList.contains('dark-mode') ? 'fas fa-sun' : 'fas fa-moon';
+}
+
+function showToast(msg, type = 'success') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}" style="color: var(--${type === 'success' ? 'success' : 'danger'});"></i> <span>${msg}</span>`;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+}
+
+// ===== PWA INSTALL =====
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('installPrompt').classList.add('show');
+});
+
+function installPWA() {
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+                showToast('RFID Pro diinstall!', 'success');
+            }
+            document.getElementById('installPrompt').classList.remove('show');
+            deferredPrompt = null;
+        });
+    }
+}
+
+// Register Service Worker
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js')
+        .then(() => console.log('Service Worker registered'))
+        .catch(err => console.log('SW registration failed', err));
+}
+
+// Pull to refresh
+let touchStartY = 0;
+document.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; });
+document.addEventListener('touchend', e => {
+    const touchEndY = e.changedTouches[0].clientY;
+    if (touchEndY - touchStartY > 150 && window.scrollY === 0) {
+        refreshData();
+    }
+});
+</script>
+</body>
+</html>

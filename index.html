@@ -15,11 +15,13 @@
         :root {
             --primary: #4f46e5;
             --primary-dark: #4338ca;
+            --secondary: #06b6d4;
             --success: #10b981;
             --danger: #ef4444;
             --warning: #f59e0b;
             --dark: #1e293b;
             --light: #f8fafc;
+            --sidebar: #0f172a;
             --card: #ffffff;
             --text: #334155;
             --text-light: #94a3b8;
@@ -28,6 +30,7 @@
         .dark-mode {
             --primary: #6366f1;
             --primary-dark: #4f46e5;
+            --sidebar: #020617;
             --card: #1e293b;
             --text: #f1f5f9;
             --text-light: #94a3b8;
@@ -46,6 +49,7 @@
         .login-box {
             background: rgba(255,255,255,0.95); padding: 40px 30px; border-radius: 24px;
             box-shadow: 0 25px 50px rgba(0,0,0,0.25); width: 100%; max-width: 400px;
+            backdrop-filter: blur(10px);
         }
         .login-box h1 { text-align: center; margin-bottom: 8px; color: var(--dark); font-size: 26px; }
         .login-box p { text-align: center; color: #64748b; margin-bottom: 30px; font-size: 14px; }
@@ -79,6 +83,11 @@
             align-items: center; justify-content: center; font-size: 16px;
         }
         .btn-icon:active { transform: scale(0.95); }
+        .user-pill {
+            display: flex; align-items: center; gap: 8px; background: var(--light);
+            padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 600;
+        }
+        .user-pill .role { background: var(--primary); color: white; padding: 3px 8px; border-radius: 12px; font-size: 10px; }
 
         /* Bottom Navigation */
         .bottom-nav {
@@ -108,6 +117,7 @@
         .stat-card .value { font-size: 28px; font-weight: 700; color: var(--text); }
         .stat-card .value.green { color: var(--success); }
         .stat-card .value.red { color: var(--danger); }
+        .stat-card .value.blue { color: var(--primary); }
 
         /* Section Card */
         .section-card {
@@ -169,7 +179,13 @@
         .hidden { display: none !important; }
         .page { display: none; }
         .page.active { display: block; }
+
+        @media (min-width: 768px) {
+            .stats-grid { grid-template-columns: repeat(4, 1fr); }
+            .content { max-width: 1200px; margin: 0 auto; }
+        }
     </style>
+<base target="_blank">
 </head>
 <body>
 
@@ -201,6 +217,11 @@
     <div class="app-header">
         <h1><i class="fas fa-fingerprint" style="color: var(--primary);"></i> RFID Pro</h1>
         <div class="header-actions">
+            <div class="user-pill">
+                <i class="fas fa-user-circle" style="color: var(--primary);"></i>
+                <span id="headerName">Admin</span>
+                <span class="role" id="headerRole">ADMIN</span>
+            </div>
             <button class="btn-icon" onclick="toggleDarkMode()" title="Tukar Mod"><i class="fas fa-moon"></i></button>
             <button class="btn-icon" onclick="refreshData()" title="Refresh"><i class="fas fa-sync-alt"></i></button>
         </div>
@@ -229,11 +250,11 @@
                 <div class="stat-card">
                     <div class="stat-icon"><i class="fas fa-users" style="color: var(--success);"></i></div>
                     <h3>Jumlah Pengguna</h3>
-                    <div class="value" id="statUsers">0</div>
+                    <div class="value blue" id="statUsers">0</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon"><i class="fas fa-wifi" style="color: var(--warning);"></i></div>
-                    <h3>Status</h3>
+                    <h3>Status Peranti</h3>
                     <div class="value" style="font-size: 18px; margin-top: 4px;">🟢 Online</div>
                 </div>
             </div>
@@ -338,43 +359,29 @@
 </div>
 
 <script>
-// ===== CONFIG =====
-const API_URL = localStorage.getItem('apiUrl') || 'https://yourname.000webhostapp.com/api.php';
-
-// ===== DEMO DATA =====
+// ===== DEMO DATA (Built-in - semua orang nampak sama) =====
 const DEMO_USERS = [
-    { id: 1, full_name: "Ahmad bin Ali", username: "admin", role: "admin", card_uid: "A1B2C3D4" },
-    { id: 2, full_name: "Siti binti Ahmad", username: "user", role: "user", card_uid: "E5F6G7H8" },
-    { id: 3, full_name: "Muhammad Ismail", username: "muhammad", role: "user", card_uid: "I9J0K1L2" },
-    { id: 4, full_name: "Nurul Ain", username: "nurul", role: "user", card_uid: "M3N4O5P6" }
+    { id: 1, full_name: "Ahmad bin Ali", username: "admin", password: "admin123", role: "admin", card_uid: "A1B2C3D4" },
+    { id: 2, full_name: "Siti binti Ahmad", username: "user", password: "user123", role: "user", card_uid: "E5F6G7H8" },
+    { id: 3, full_name: "Muhammad Ismail", username: "muhammad", password: "muhammad123", role: "user", card_uid: "I9J0K1L2" },
+    { id: 4, full_name: "Nurul Ain", username: "nurul", password: "nurul123", role: "user", card_uid: "M3N4O5P6" }
 ];
 
-let DEMO_RECORDS = [];
+const DEMO_RECORDS = [
+    { id: 1, card_uid: "A1B2C3D4", user_name: "Ahmad bin Ali", status: "IN", timestamp: "2026-07-18T07:30:00", device_id: "GSM01" },
+    { id: 2, card_uid: "E5F6G7H8", user_name: "Siti binti Ahmad", status: "IN", timestamp: "2026-07-18T07:45:00", device_id: "GSM01" },
+    { id: 3, card_uid: "I9J0K1L2", user_name: "Muhammad Ismail", status: "OUT", timestamp: "2026-07-18T12:00:00", device_id: "GSM01" },
+    { id: 4, card_uid: "M3N4O5P6", user_name: "Nurul Ain", status: "IN", timestamp: "2026-07-18T08:15:00", device_id: "GSM01" },
+    { id: 5, card_uid: "A1B2C3D4", user_name: "Ahmad bin Ali", status: "OUT", timestamp: "2026-07-18T17:00:00", device_id: "GSM01" },
+    { id: 6, card_uid: "E5F6G7H8", user_name: "Siti binti Ahmad", status: "OUT", timestamp: "2026-07-18T17:30:00", device_id: "GSM01" },
+    { id: 7, card_uid: "A1B2C3D4", user_name: "Ahmad bin Ali", status: "IN", timestamp: "2026-07-17T07:30:00", device_id: "GSM01" },
+    { id: 8, card_uid: "E5F6G7H8", user_name: "Siti binti Ahmad", status: "IN", timestamp: "2026-07-17T07:45:00", device_id: "GSM01" },
+    { id: 9, card_uid: "I9J0K1L2", user_name: "Muhammad Ismail", status: "IN", timestamp: "2026-07-17T08:00:00", device_id: "GSM01" },
+    { id: 10, card_uid: "M3N4O5P6", user_name: "Nurul Ain", status: "OUT", timestamp: "2026-07-17T12:30:00", device_id: "GSM01" }
+];
+
 let currentUser = null;
 let deferredPrompt = null;
-
-// Generate demo data
-function generateDemoData() {
-    const names = ["Ahmad bin Ali", "Siti binti Ahmad", "Muhammad Ismail", "Nurul Ain"];
-    const uids = ["A1B2C3D4", "E5F6G7H8", "I9J0K1L2", "M3N4O5P6"];
-    for (let i = 0; i < 50; i++) {
-        const day = Math.floor(Math.random() * 7);
-        const date = new Date(); date.setDate(date.getDate() - day);
-        const hour = 7 + Math.floor(Math.random() * 12);
-        date.setHours(hour, Math.floor(Math.random() * 60), 0);
-        DEMO_RECORDS.push({
-            id: i + 1,
-            card_uid: uids[Math.floor(Math.random() * uids.length)],
-            user_name: names[Math.floor(Math.random() * names.length)],
-            status: Math.random() > 0.4 ? "IN" : "OUT",
-            timestamp: date.toISOString(),
-            device_id: "GSM01",
-            location: "Pintu Utama"
-        });
-    }
-    DEMO_RECORDS.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-}
-generateDemoData();
 
 // ===== AUTH =====
 function doLogin() {
@@ -383,23 +390,15 @@ function doLogin() {
     const user = DEMO_USERS.find(x => x.username === u && x.password === p);
     if (user) {
         currentUser = user;
-        localStorage.setItem('rfid_user', JSON.stringify(user));
         document.getElementById('loginScreen').style.display = 'none';
         document.getElementById('app').style.display = 'block';
+        document.getElementById('headerName').textContent = user.full_name;
+        document.getElementById('headerRole').textContent = user.role.toUpperCase();
         initDashboard();
         showToast('Selamat datang, ' + user.full_name + '!', 'success');
     } else {
         document.getElementById('loginError').style.display = 'block';
     }
-}
-
-// Check saved session
-const saved = localStorage.getItem('rfid_user');
-if (saved) {
-    currentUser = JSON.parse(saved);
-    document.getElementById('loginScreen').style.display = 'none';
-    document.getElementById('app').style.display = 'block';
-    setTimeout(initDashboard, 100);
 }
 
 // ===== NAVIGATION =====
@@ -493,7 +492,6 @@ function refreshData() {
 // ===== SETTINGS =====
 function saveSettings() {
     const url = document.getElementById('apiUrl').value;
-    localStorage.setItem('apiUrl', url);
     showToast('Tetapan disimpan!', 'success');
 }
 
@@ -539,16 +537,6 @@ if ('serviceWorker' in navigator) {
         .then(() => console.log('Service Worker registered'))
         .catch(err => console.log('SW registration failed', err));
 }
-
-// Pull to refresh
-let touchStartY = 0;
-document.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; });
-document.addEventListener('touchend', e => {
-    const touchEndY = e.changedTouches[0].clientY;
-    if (touchEndY - touchStartY > 150 && window.scrollY === 0) {
-        refreshData();
-    }
-});
 </script>
 </body>
 </html>
